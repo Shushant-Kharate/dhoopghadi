@@ -51,6 +51,10 @@ export const STRINGS = {
     min: 'min',
     water: 'Drink a cup of water every 15–20 min, even if not thirsty.',
     best: 'Best time to work: {a}–{b}',
+    leastRisky: 'Least risky hours: {a}–{b} (still {lvl})',
+    noWorkable: 'No safe hour for this work on this day. Stop, or do only light work in shade.',
+    offlineOther: 'Offline: showing saved forecast for {p}.',
+    dataFor: 'Forecast for {p}',
     risk: 'Most dangerous hours: {a}–{b}',
     noRisk: 'No very high-risk hours on this day.',
     wbgt: 'Heat stress (WBGT est.)',
@@ -150,6 +154,10 @@ export const STRINGS = {
     min: 'मिनट',
     water: 'प्यास न लगे तब भी हर 15–20 मिनट में एक कप पानी पिएँ।',
     best: 'काम का सबसे अच्छा समय: {a}–{b}',
+    leastRisky: 'सबसे कम खतरे वाला समय: {a}–{b} (फिर भी {lvl})',
+    noWorkable: 'इस दिन इस काम के लिए कोई भी घंटा सुरक्षित नहीं। काम रोकें, या छाँव में सिर्फ़ हल्का काम करें।',
+    offlineOther: 'ऑफ़लाइन: {p} का सेव किया हुआ पूर्वानुमान दिखा रहे हैं।',
+    dataFor: '{p} का पूर्वानुमान',
     risk: 'सबसे खतरनाक समय: {a}–{b}',
     noRisk: 'इस दिन बहुत ज़्यादा खतरे वाला कोई घंटा नहीं।',
     wbgt: 'गर्मी का दबाव (WBGT अनुमान)',
@@ -249,6 +257,10 @@ export const STRINGS = {
     min: 'मिनिटे',
     water: 'तहान नसली तरी दर 15–20 मिनिटांनी एक कप पाणी प्या.',
     best: 'कामासाठी सर्वात चांगली वेळ: {a}–{b}',
+    leastRisky: 'सर्वात कमी धोक्याची वेळ: {a}–{b} (तरीही {lvl})',
+    noWorkable: 'या दिवशी या कामासाठी एकही तास सुरक्षित नाही. काम थांबवा, किंवा सावलीत फक्त हलके काम करा.',
+    offlineOther: 'ऑफलाइन: {p} साठी जतन केलेला अंदाज दाखवत आहे.',
+    dataFor: '{p} साठी अंदाज',
     risk: 'सर्वात धोकादायक वेळ: {a}–{b}',
     noRisk: 'या दिवशी खूप जास्त धोक्याचा एकही तास नाही.',
     wbgt: 'उष्णतेचा ताण (WBGT अंदाज)',
@@ -324,4 +336,15 @@ export function adviceShort(t, row) {
   return t('workShort', { w: row.work, r: row.rest });
 }
 
+/** Best-window line and its tone ('safe' | 'warn' | 'bad' | 'none'); see windowTone() in heat.js. */
+export function bestWindowLine(t, best, tone) {
+  if (tone === 'none') return t('noWorkable');
+  const vars = { a: pad2(best.start), b: padEnd(best.end) };
+  if (tone === 'safe') return t('best', vars);
+  return t('leastRisky', { ...vars, lvl: t(`level${best.level}`) });
+}
+
 export const pad2 = (h) => `${String(h % 24).padStart(2, '0')}:00`;
+
+/** End of a range (exclusive hour): 24 is shown as 24:00, not 00:00. */
+export const padEnd = (h) => (h >= 24 ? '24:00' : pad2(h));

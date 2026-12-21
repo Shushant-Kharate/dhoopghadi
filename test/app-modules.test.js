@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalise, forecastUrl, localNow, forecastDates, fetchLive, saveCache, loadCache, HOURLY_FIELDS } from '../js/forecast.js';
-import { STRINGS, makeT, adviceText, adviceShort, pad2 } from '../js/i18n.js';
+import { normalise, forecastUrl, localNow, forecastDates, fetchLive, saveCache, loadCache, cacheMatches, HOURLY_FIELDS } from '../js/forecast.js';
+import { STRINGS, makeT, adviceText, adviceShort, bestWindowLine, pad2, padEnd } from '../js/i18n.js';
 import { toCsv, csvCell, addEntry, loadDiary, clearDiary, CSV_COLUMNS } from '../js/diary.js';
 import { clockSvg } from '../js/clock.js';
-import { assessHours, bestWindow } from '../js/heat.js';
+import { assessHours, bestWindow, windowTone } from '../js/heat.js';
 
 const readJson = (name) => JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url)));
 const memStore = () => {
@@ -69,13 +69,48 @@ test('fetchLive validates the response and reports HTTP errors', async () => {
   await assert.rejects(fetchLive(19, 72, async () => ({ ok: true, json: async () => ({}) })), /hourly/);
 });
 
-test('forecast cache round-trips through storage', () => {
+const KURLA = { id: 'kurla', name: 'Kurla', lat: 19.07, lon: 72.88 };
+const VASHI = { id: 'vashi', name: 'Vashi (Navi Mumbai)', lat: 19.077, lon: 72.999 };
+
+test('forecast cache round-trips through storage with the place it is for', () => {
   const s = memStore();
   assert.equal(loadCache(s), null);
-  saveCache(s, 'kurla', { a: 1 });
+  saveCache(s, KURLA, { a: 1 });
   const c = loadCache(s);
-  assert.equal(c.placeId, 'kurla');
+  assert.deepEqual(c.place, KURLA);
   assert.deepEqual(c.json, { a: 1 });
+  assert.ok(Number.isFinite(c.savedAt));
+});
+
+test('cacheMatches: same place matches, a different place does not', () => {
+  const s = memStore();
+  saveCache(s, KURLA, { a: 1 });
+  const c = loadCache(s);
+  assert.equal(cacheMatches(c, KURLA), true);
+  assert.equal(cacheMatches(c, VASHI), false);
+  // Same id but the phone moved (e.g. "my location" far away) is not a match either
+  assert.equal(cacheMatches(c, { ...KURLA, lat: 19.2 }), false);
+  assert.equal(cacheMatches(c, { ...KURLA, lat: 19.072 }), true);
+});
+
+test('cacheMatches: old cache entries without a place never match', () => {
+  assert.equal(cacheMatches({ placeId: 'kurla', savedAt: 1, json: {} }, KURLA), false);
+  assert.equal(cacheMatches(null, KURLA), false);
+  assert.equal(cacheMatches({ place: KURLA }, null), false);
+});
+
+test('switching area offline: cached Kurla forecast is reported as Kurla, not Vashi', () => {
+  // Mirrors the decision in app.js loadData(): data place comes from the cache, mismatch is flagged.
+  const s = memStore();
+  saveCache(s, KURLA, readJson('sample-mumbai-2026-12-21.json'));
+  const cached = loadCache(s);
+  const chosen = VASHI;
+  const dataPlace = cached.place;
+  const otherPlace = !cacheMatches(cached, chosen);
+  assert.equal(dataPlace.name, 'Kurla');
+  assert.equal(otherPlace, true);
+  const t = makeT('en');
+  assert.equal(t('offlineOther', { p: dataPlace.name }), 'Offline: showing saved forecast for Kurla.');
 });
 
 // ---------- i18n ----------
@@ -170,4 +205,66 @@ test('clock SVG has 24 segments, colours by level, escapes labels', () => {
   assert.match(svg, /class="now"/);
   assert.ok(svg.includes('&lt;b&gt;'));
   assert.ok(svg.includes('h5 &amp; co'));
+});
+
+// ---------- best window honesty (Phase-B defect 1) ----------
+const demoDay = (opts) =>
+  assessHours(normalise(readJson('demo-hot-may-day.json')), { sun: true, ...opts }).filter((r) => r.date === '2026-05-20');
+
+test('windowTone: only level 0 is "safe"; stop-level or missing window is "none"', () => {
+  assert.equal(windowTone({ start: 6, end: 8, level: 0 }), 'safe');
+  assert.equal(windowTone({ start: 6, end: 8, level: 1 }), 'warn');
+  assert.equal(windowTone({ start: 6, end: 8, level: 2 }), 'warn');
+  assert.equal(windowTone({ start: 6, end: 8, level: 3 }), 'bad');
+  assert.equal(windowTone({ start: 6, end: 8, level: 4 }), 'none');
+  assert.equal(windowTone(null), 'none');
+});
+
+test('demo, heavy + new to heat: best hours are NOT shown as a safe "best time"', () => {
+  const rows = demoDay({ workload: 'heavy', acclimatised: false });
+  const best = bestWindow(rows);
+  assert.ok(best.level >= 3, `expected very high or worse, got level ${best.level}`);
+  const tone = windowTone(best);
+  assert.notEqual(tone, 'safe');
+  for (const lang of ['en', 'hi', 'mr']) {
+    const t = makeT(lang);
+    const line = bestWindowLine(t, best, tone);
+    assert.notEqual(line, t('best', { a: pad2(best.start), b: pad2(best.end) }));
+  }
+  const en = bestWindowLine(makeT('en'), best, tone);
+  assert.match(en, /^(Least risky hours: \d\d:00–\d\d:00 \(still (Very high|High|Caution)\)|No safe hour)/);
+});
+
+test('demo, moderate + new to heat: best window is labelled with its real level', () => {
+  const rows = demoDay({ workload: 'moderate', acclimatised: false });
+  const best = bestWindow(rows);
+  assert.ok(best.level > 0);
+  const line = bestWindowLine(makeT('en'), best, windowTone(best));
+  assert.ok(line.startsWith('Least risky hours:'), line);
+  assert.ok(line.includes(`(still ${makeT('en')(`level${best.level}`)})`), line);
+});
+
+test('demo, moderate + acclimatised: early morning is a genuine low-risk best time', () => {
+  const best = bestWindow(demoDay({ workload: 'moderate', acclimatised: true }));
+  assert.equal(windowTone(best), 'safe');
+  assert.equal(bestWindowLine(makeT('en'), best, 'safe'), 'Best time to work: 06:00–08:00');
+});
+
+test('no workable hour is said plainly in every language', () => {
+  const allStop = Array.from({ length: 24 }, (_, hour) => ({ hour, level: 4, date: 'd' }));
+  const best = bestWindow(allStop);
+  assert.equal(windowTone(best), 'none');
+  assert.equal(bestWindowLine(makeT('en'), best, 'none'), 'No safe hour for this work on this day. Stop, or do only light work in shade.');
+  for (const lang of ['hi', 'mr']) assert.match(bestWindowLine(makeT(lang), best, 'none'), /[\u0900-\u097F]/);
+});
+
+test('"still <level>" uses the translated level name', () => {
+  const best = { start: 6, end: 8, level: 3 };
+  assert.equal(bestWindowLine(makeT('hi'), best, 'bad'), 'सबसे कम खतरे वाला समय: 06:00–08:00 (फिर भी बहुत ज़्यादा)');
+  assert.equal(bestWindowLine(makeT('mr'), best, 'bad'), 'सर्वात कमी धोक्याची वेळ: 06:00–08:00 (तरीही खूप जास्त)');
+});
+test('range end at midnight reads 24:00, so an all-day span is not "00:00-00:00"', () => {
+  assert.equal(padEnd(24), '24:00');
+  assert.equal(padEnd(18), '18:00');
+  assert.equal(bestWindowLine(makeT('en'), { start: 20, end: 24, level: 2 }, 'warn'), 'Least risky hours: 20:00–24:00 (still High)');
 });

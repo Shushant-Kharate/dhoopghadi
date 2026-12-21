@@ -1,7 +1,7 @@
 // DhoopGhadi UI. Vanilla ES modules, no build step.
-import { assessHours, bestWindow, riskSpan, LEVEL_COLOURS } from './heat.js';
-import { normalise, localNow, forecastDates, fetchLive, saveCache, loadCache, loadBundled } from './forecast.js';
-import { STRINGS, LANGS, makeT, adviceText, adviceShort, pad2 } from './i18n.js';
+import { assessHours, bestWindow, riskSpan, windowTone, LEVEL_COLOURS } from './heat.js';
+import { normalise, localNow, forecastDates, fetchLive, saveCache, loadCache, cacheMatches, loadBundled } from './forecast.js';
+import { STRINGS, LANGS, makeT, adviceText, adviceShort, bestWindowLine, pad2, padEnd } from './i18n.js';
 import { clockSvg } from './clock.js';
 import { loadDiary, addEntry, clearDiary, toCsv } from './diary.js';
 import { drawPoster } from './poster.js';
@@ -34,7 +34,10 @@ const urlLang = new URLSearchParams(location.search).get('lang');
 if (urlLang && LANGS[urlLang]) settings.lang = urlLang;
 if (new URLSearchParams(location.search).get('demo') === '1') settings.mode = 'demo';
 
-const state = { json: null, source: null, fetchedAt: null, dayIndex: 0, selected: null, note: '', loading: false };
+// dataPlace = the place the shown forecast is really for; otherPlace = it differs from the chosen place.
+const state = { json: null, source: null, fetchedAt: null, dataPlace: null, otherPlace: false, dayIndex: 0, selected: null, note: '', loading: false };
+const SAMPLE_PLACE = { id: 'kurla', name: 'Kurla', lat: 19.07, lon: 72.88 };
+const DEMO_PLACE = { id: 'demo', name: 'Mumbai (demo)', lat: 19.07, lon: 72.88 };
 let t = makeT(settings.lang);
 
 const saveSettings = () => store.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -42,6 +45,13 @@ const locale = () => ({ en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' })[settings.lang] 
 const fmtTime = (ms) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms);
 const fmtDate = (ymd) => new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${ymd}T00:00:00Z`));
 const levelName = (i) => t(`level${i}`);
+
+/** Display name for the place the shown data is actually for. */
+function placeLabel(p) {
+  if (!p) return '';
+  if (p.id === 'geo') return `${t('myLocationName')} (${p.lat}, ${p.lon})`;
+  return p.name;
+}
 
 function currentPlace() {
   if (settings.placeId === 'geo' && settings.geo) return { id: 'geo', name: t('myLocationName'), lat: settings.geo.lat, lon: settings.geo.lon };
@@ -102,13 +112,17 @@ async function loadData() {
     state.json = await loadBundled('demo-hot-may-day.json');
     state.source = 'demo';
     state.fetchedAt = null;
+    state.dataPlace = DEMO_PLACE;
+    state.otherPlace = false;
   } else {
     const place = currentPlace();
     try {
       state.json = await fetchLive(place.lat, place.lon);
       state.source = 'live';
       state.fetchedAt = Date.now();
-      saveCache(store, place.id, state.json);
+      state.dataPlace = place;
+      state.otherPlace = false;
+      saveCache(store, place, state.json);
     } catch (err) {
       console.warn('Live forecast failed, using fallback:', err.message);
       const cached = loadCache(store);
@@ -116,10 +130,15 @@ async function loadData() {
         state.json = cached.json;
         state.source = 'cache';
         state.fetchedAt = cached.savedAt;
+        // Old cache entries have no place: label them honestly as unknown.
+        state.dataPlace = cached.place || { id: 'unknown', name: '?', lat: NaN, lon: NaN };
+        state.otherPlace = !cacheMatches(cached, place);
       } else {
         state.json = await loadBundled('sample-mumbai-2026-12-21.json');
         state.source = 'sample';
         state.fetchedAt = null;
+        state.dataPlace = SAMPLE_PLACE;
+        state.otherPlace = place.id !== SAMPLE_PLACE.id;
       }
       state.note = t('offlineNote');
     }
@@ -140,7 +159,11 @@ function renderSource() {
   else if (state.source === 'cache') text = t('srcCache', { t: fmtTime(state.fetchedAt) });
   else if (state.source === 'sample') text = t('srcSample');
   else if (state.source === 'demo') text = t('srcDemo');
-  $('#source-text').textContent = state.note && !state.loading ? `${state.note} ${text}` : text;
+  const notes = [];
+  if (!state.loading && state.note) notes.push(state.note);
+  if (!state.loading && state.otherPlace) notes.push(t('offlineOther', { p: placeLabel(state.dataPlace) }));
+  $('#source-text').textContent = [...notes, text].join(' ');
+  box.classList.toggle('other-place', !state.loading && state.otherPlace);
   $('#demo-btn').textContent = settings.mode === 'demo' ? t('liveBtn') : t('demoBtn');
 }
 
@@ -180,8 +203,9 @@ function render() {
 
   const best = bestWindow(dayRows);
   const risk = riskSpan(dayRows);
-  const bestLine = best ? t('best', { a: pad2(best.start), b: pad2(best.end) }) : '';
-  const riskLine = risk ? t('risk', { a: pad2(risk.start), b: pad2(risk.end) }) : t('noRisk');
+  const bestTone = windowTone(best);
+  const bestLine = bestWindowLine(t, best, bestTone);
+  const riskLine = risk ? t('risk', { a: pad2(risk.start), b: padEnd(risk.end) }) : t('noRisk');
   const anyCaution = dayRows.some((r) => r.level >= 1);
 
   $('#summary').innerHTML = `
@@ -191,7 +215,8 @@ function render() {
         <span>${esc(t('wbgt'))}: ${focus.wbgt.toFixed(1)} °C · ${esc(t('temp'))} ${focus.temp.toFixed(1)} °C · ${esc(t('humidity'))} ${Math.round(focus.rh)}%</span></div>
     </div>
     <ul class="lines">
-      ${bestLine ? `<li class="good">✔ ${esc(bestLine)}</li>` : ''}
+      <li class="place">📍 ${esc(t('dataFor', { p: placeLabel(state.dataPlace) }))}</li>
+      <li class="${bestTone === 'safe' ? 'good' : bestTone === 'warn' ? 'warn' : 'bad'}">${bestTone === 'safe' ? '✔' : '⚠'} ${esc(bestLine)}</li>
       <li class="${risk ? 'bad' : ''}">${risk ? '✖ ' : ''}${esc(riskLine)}</li>
       ${anyCaution ? `<li>💧 ${esc(t('water'))}</li>` : ''}
     </ul>`;
@@ -231,7 +256,7 @@ function render() {
     .join('');
 
   renderDiary(c);
-  renderPoster(c, bestLine, riskLine);
+  renderPoster(c, bestLine, bestTone, riskLine);
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -240,8 +265,8 @@ function settingsLabel() {
   return `${t(settings.workload)} · ${t(settings.exposure === 'sun' ? 'sun' : 'shade')} · ${t(settings.acclim === 'yes' ? 'acclimatised' : 'notAcclimatised')}`;
 }
 
-function renderPoster(c, bestLine, riskLine) {
-  const placeName = settings.mode === 'demo' ? 'Mumbai' : state.source === 'sample' ? 'Mumbai (Kurla)' : currentPlace().name;
+function renderPoster(c, bestLine, bestTone, riskLine) {
+  const placeName = placeLabel(state.dataPlace);
   drawPoster($('#poster'), {
     rows: c.dayRows,
     title: t('appName'),
@@ -252,6 +277,7 @@ function renderPoster(c, bestLine, riskLine) {
     demo: state.source === 'demo',
     sourceLine: t('srcDemo'),
     bestLine,
+    bestTone,
     riskLine,
     water: t('water'),
     call108: t('call108'),
@@ -302,7 +328,7 @@ function onDiarySubmit(ev) {
   }
   addEntry(store, {
     date,
-    place: settings.mode === 'demo' ? 'demo scenario' : currentPlace().name,
+    place: state.source === 'demo' ? 'demo scenario' : placeLabel(state.dataPlace),
     workload: settings.workload,
     sun_or_shade: settings.exposure,
     acclimatised: settings.acclim,

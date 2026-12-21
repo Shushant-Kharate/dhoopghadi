@@ -12,10 +12,10 @@ Prototype for VERSEHACK 1.0 (Round 1), by Shushant Kharate.
 ## Features
 
 1. **Location:** a list of Mumbai / Navi Mumbai / Thane areas, or the phone's location.
-2. **Forecast:** hourly data from [Open-Meteo](https://open-meteo.com/) (free, no key): `temperature_2m`, `relative_humidity_2m`, `wind_speed_10m`, `shortwave_radiation`, `wet_bulb_temperature_2m`. The last forecast is saved in `localStorage`. If there is no network and nothing saved, a bundled real forecast for Mumbai (21 Dec 2026) is used.
+2. **Forecast:** hourly data from [Open-Meteo](https://open-meteo.com/) (free, no key): `temperature_2m`, `relative_humidity_2m`, `wind_speed_10m`, `shortwave_radiation`, `wet_bulb_temperature_2m`. The last forecast is saved in `localStorage` together with the place it is for; if you are offline and pick a different area, the app says "Offline: showing saved forecast for <that place>" and labels everything with the place the data really belongs to. If there is no network and nothing saved, a bundled real forecast for Mumbai (21 Dec 2026) is used.
 3. **Heat stress estimate:** WBGT per hour in shade and in sun (see *Method*).
 4. **Work/rest per hour:** from the ACGIH TLV / Action Limit screening table, for light, moderate or heavy work, acclimatised or new to the heat.
-5. **24-hour colour clock** (SVG) and an hour-by-hour list, with the **best time to work** and the **most dangerous hours**.
+5. **24-hour colour clock** (SVG) and an hour-by-hour list, with the **best time to work** and the **most dangerous hours**. If even the best hours are not low risk, they are shown as "least risky hours (still High / Very high)" in amber or red, and the app says plainly when no hour is workable.
 6. **Symptom checklist** (based on NDMA and MoHFW/NCDC heat advisories) that ends in **Call 108**.
 7. **Heat-hours diary** kept only on the phone, with **CSV export**.
 8. **Poster** (PNG, drawn on a canvas) of the day's plan for a WhatsApp group, in the chosen language.
@@ -56,7 +56,8 @@ All heat logic is in [`js/heat.js`](js/heat.js) (pure functions, with sources in
 
 ## Limits
 
-- The WBGT is an **estimate from an area forecast**, not a measurement at the work site. Hot roofs, machinery, enclosed spaces, reflective surfaces and protective clothing can make conditions much worse.
+- The WBGT is an **unvalidated estimate**: the method has not been checked against WBGT measured at Mumbai work sites, and it **may read low in full sun** (simplified globe model, no sun-angle term, psychrometric instead of natural wet-bulb). Treat it as a lower bound, not a safe limit.
+- It is an **estimate from an area forecast**, not a measurement at the work site. Hot roofs, machinery, enclosed spaces, reflective surfaces and protective clothing can make conditions much worse.
 - Using the forecast (psychrometric) wet-bulb in place of natural wet-bulb, and the 10 m wind without a height correction, can **under-estimate** heat stress in still air. The sun model ignores sun angle.
 - The ACGIH/NIOSH criteria assume healthy workers in light summer clothing with water and shade. They do not cover illness, medicines, pregnancy, age or alcohol.
 - The demo scenario uses made-up values. The bundled December sample is a real forecast but shows little heat.

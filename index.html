@@ -136,10 +136,11 @@
             <li><b>WBGT in shade.</b> ISO 7243 indoor form <code>WBGT = 0.7·Tw + 0.3·Tg</code>, with globe temperature taken as air temperature and the forecast wet-bulb temperature in place of natural wet-bulb. If wet-bulb is missing it is computed with Stull (2011).</li>
             <li><b>WBGT in sun.</b> ISO 7243 outdoor form <code>0.7·Tw + 0.2·Tg + 0.1·Ta</code>. Globe temperature is estimated with a simplified heat balance of a 150 mm black globe: absorbed sunlight (direct, diffuse and ground-reflected parts of <code>shortwave_radiation</code>) against convection (ISO 7726: <code>h = 6.3·v<sup>0.6</sup>/D<sup>0.4</sup></code>) and long-wave loss.</li>
             <li><b>Work/rest.</b> The WBGT estimate is compared with the ACGIH TLV screening table (acclimatised workers) or the ACGIH Action Limit (new to heat), for light, moderate or heavy work. These criteria match the NIOSH (2016) REL/RAL approach. The app shows the largest work share per hour whose limit is not exceeded: 60/0, 45/15, 30/30, 15/45 minutes, or stop.</li>
-            <li><b>Best time</b> is the longest run of hours between 06:00 and 20:00 at the lowest level of that day. <b>Most dangerous hours</b> are those at 15 min work per hour or worse.</li>
+            <li><b>Best time</b> is the longest run of hours between 06:00 and 20:00 at the lowest level of that day. It is shown in green only if that level is Low; otherwise it is shown as the least risky hours with their real level, or the app says no hour is workable. <b>Most dangerous hours</b> are those at 15 min work per hour or worse.</li>
           </ol>
           <h3>Limits</h3>
           <ul>
+            <li>This WBGT is an unvalidated estimate (not checked against measurements at Mumbai work sites) and may read low in full sun. Treat it as a lower bound.</li>
             <li>WBGT here is estimated from a forecast for an area, not measured where you stand. Sites with hot roofs, machines, closed spaces or heavy clothing can be much worse.</li>
             <li>The table assumes healthy workers in light summer clothes, drinking water and with access to shade. Illness, some medicines, age and alcohol increase risk.</li>
             <li>The sun model ignores sun angle and uses the 10 m forecast wind without correcting it to body height, so low morning/evening sun and still air near the ground may be under-estimated.</li>

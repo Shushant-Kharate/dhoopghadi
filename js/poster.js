@@ -93,8 +93,9 @@ export function drawPoster(canvas, p) {
 
   y += 70;
   ctx.font = `700 38px ${FONT}`;
-  ctx.fillStyle = '#1d6b3c';
-  y = wrap(ctx, p.bestLine, 60, y, W - 120, 48);
+  // Green only when the best window is really low risk; amber/red otherwise (see windowTone in heat.js).
+  ctx.fillStyle = { safe: '#1d6b3c', warn: '#9a5a00' }[p.bestTone] || '#a51f14';
+  y = wrap(ctx, `${p.bestTone === 'safe' ? '✔' : '⚠'} ${p.bestLine}`, 60, y, W - 120, 48);
   ctx.fillStyle = '#a51f14';
   y = wrap(ctx, p.riskLine, 60, y, W - 120, 48);
   ctx.fillStyle = '#2b1a0e';

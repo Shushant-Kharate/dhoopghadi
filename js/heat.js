@@ -170,6 +170,19 @@ export function bestWindow(rows, from = 6, to = 20) {
   return best;
 }
 
+/**
+ * How to present a best window honestly.
+ *  'safe'    level 0 (normal work): show as "Best time to work" (green)
+ *  'warn'    level 1-2: "Least risky hours ... (still Caution/High)" (amber)
+ *  'bad'     level 3: "Least risky hours ... (still Very high)" (red)
+ *  'none'    no window, or even the best hours are "stop": no workable hour (red)
+ */
+export function windowTone(best) {
+  if (!best || best.level >= STOP_LEVEL) return 'none';
+  if (best.level === 0) return 'safe';
+  return best.level >= 3 ? 'bad' : 'warn';
+}
+
 /** First-to-last hour of the day with level >= minLevel (default 3 = 15 min work per hour or worse). */
 export function riskSpan(rows, minLevel = 3) {
   const hot = rows.filter((r) => r.level >= minLevel);

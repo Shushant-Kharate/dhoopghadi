@@ -72,12 +72,21 @@ export async function fetchLive(lat, lon, fetchImpl = fetch) {
   }
 }
 
-export function saveCache(storage, placeId, json) {
+/** Save the forecast together with the place it is for: { id, name, lat, lon }. */
+export function saveCache(storage, place, json) {
   try {
-    storage.setItem(CACHE_KEY, JSON.stringify({ placeId, savedAt: Date.now(), json }));
+    const p = { id: place.id, name: place.name, lat: place.lat, lon: place.lon };
+    storage.setItem(CACHE_KEY, JSON.stringify({ place: p, savedAt: Date.now(), json }));
   } catch {
     /* storage full or disabled: ignore */
   }
+}
+
+/** True if a cached entry is for this place (same id and coordinates within ~1 km). Old entries without a place never match. */
+export function cacheMatches(cached, place) {
+  const p = cached && cached.place;
+  if (!p || !place) return false;
+  return p.id === place.id && Math.abs(p.lat - place.lat) < 0.01 && Math.abs(p.lon - place.lon) < 0.01;
 }
 
 export function loadCache(storage) {

@@ -1,6 +1,6 @@
 // Service worker: cache the app shell so DhoopGhadi opens offline.
 // Forecast data is cached by the app itself in localStorage; API calls always go to the network.
-const CACHE = 'dhoopghadi-v1';
+const CACHE = 'dhoopghadi-v2';
 const SHELL = [
   './',
   'index.html',
