@@ -444,7 +444,13 @@ loadData().catch((err) => {
 });
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW registration failed', e));
+  navigator.serviceWorker
+    .register('sw.js')
+    .then(() => (document.documentElement.dataset.sw = 'registered'))
+    .catch((e) => {
+      document.documentElement.dataset.sw = 'unavailable';
+      console.warn('Offline mode unavailable (service worker not registered):', e.message);
+    });
 }
 
 // Exposed for quick checks in the console.
