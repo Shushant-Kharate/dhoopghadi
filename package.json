@@ -1,0 +1,12 @@
+{
+  "name": "dhoopghadi",
+  "version": "1.0.0",
+  "description": "Hour-by-hour heat-safe work/rest clock for outdoor workers in Mumbai / Navi Mumbai",
+  "type": "module",
+  "private": true,
+  "author": "Shushant Kharate",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  }
+}

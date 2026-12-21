@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DhoopGhadi: heat-safe work clock</title>
+  <meta name="description" content="Hour-by-hour work/rest advice for outdoor workers in Mumbai and Navi Mumbai, from a free weather forecast. English, Hindi, Marathi. Works offline.">
+  <meta name="theme-color" content="#b33a00">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="36" height="36">
+      <div>
+        <h1 data-i18n="appName">DhoopGhadi</h1>
+        <p class="tagline" data-i18n="tagline">Heat-safe work clock for outdoor workers</p>
+      </div>
+    </div>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="hi">हिंदी</button>
+      <button type="button" data-lang="mr">मराठी</button>
+    </div>
+  </header>
+
+  <p class="disclaimer" role="note"><span aria-hidden="true">⚠</span> <span data-i18n="disclaimer"></span></p>
+
+  <main>
+    <div class="source" id="source" aria-live="polite">
+      <span id="source-text"></span>
+      <button type="button" id="demo-btn" class="ghost small"></button>
+    </div>
+
+    <section class="card summary" id="summary" aria-live="polite"></section>
+    <section class="card controls" aria-labelledby="ctl-h">
+      <h2 id="ctl-h" class="sr-only">Settings</h2>
+      <div class="row">
+        <label for="place" data-i18n="place">Place</label>
+        <div class="place-row">
+          <select id="place"></select>
+          <button type="button" id="geo" class="ghost" data-i18n="myLocation">Use my location</button>
+        </div>
+      </div>
+
+      <fieldset class="row">
+        <legend data-i18n="work">Type of work</legend>
+        <div class="pills work-pills">
+          <label><input type="radio" name="workload" value="light"><span><b data-i18n="light">Light</b><small data-i18n="lightEg"></small></span></label>
+          <label><input type="radio" name="workload" value="moderate"><span><b data-i18n="moderate">Moderate</b><small data-i18n="moderateEg"></small></span></label>
+          <label><input type="radio" name="workload" value="heavy"><span><b data-i18n="heavy">Heavy</b><small data-i18n="heavyEg"></small></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="row">
+        <legend data-i18n="where">Where</legend>
+        <div class="pills two">
+          <label><input type="radio" name="exposure" value="sun"><span><b>☀ <i data-i18n="sun">In sun</i></b></span></label>
+          <label><input type="radio" name="exposure" value="shade"><span><b>⛱ <i data-i18n="shade">In shade</i></b></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="row">
+        <legend class="sr-only">Acclimatisation</legend>
+        <div class="pills two stack">
+          <label><input type="radio" name="acclim" value="yes"><span><small data-i18n="acclimatised"></small></span></label>
+          <label><input type="radio" name="acclim" value="no"><span><small data-i18n="notAcclimatised"></small></span></label>
+        </div>
+      </fieldset>
+
+      <div class="row day-row">
+        <div class="tabs" id="days" role="tablist"></div>
+      </div>
+    </section>
+
+
+    <section class="card" aria-labelledby="clock-h">
+      <h2 id="clock-h" data-i18n="clockTitle">24-hour heat clock</h2>
+      <div id="clock" class="clock"></div>
+      <ul class="legend" id="legend"></ul>
+      <p class="hint" data-i18n="tapHour"></p>
+      <div id="hour-detail" class="hour-detail" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="list-h">
+      <h2 id="list-h" data-i18n="listTitle">Hour by hour</h2>
+      <label class="check"><input type="checkbox" id="show-all"> <span data-i18n="showAll"></span></label>
+      <ol class="hours" id="hours"></ol>
+    </section>
+
+    <section class="card symptoms" aria-labelledby="sym-h">
+      <h2 id="sym-h" data-i18n="symptomsTitle">Feeling unwell?</h2>
+      <p class="hint" data-i18n="symptomsHint"></p>
+      <div id="sym-list"></div>
+      <div id="sym-advice" class="advice" aria-live="assertive"></div>
+      <a class="call108" href="tel:108"><span aria-hidden="true">☎</span> <span data-i18n="call108">Call 108</span></a>
+    </section>
+
+    <section class="card" aria-labelledby="diary-h">
+      <h2 id="diary-h" data-i18n="diaryTitle">Heat-hours diary</h2>
+      <p class="hint" data-i18n="diaryHint"></p>
+      <form id="diary-form" class="diary-form">
+        <label><span data-i18n="date">Date</span><input type="date" name="date" required></label>
+        <label><span data-i18n="hoursWorked">Hours worked</span><input type="number" name="hours" min="0" max="24" step="0.5" required></label>
+        <label><span data-i18n="breaksTaken">Breaks</span><input type="number" name="breaks" min="0" max="48" step="1"></label>
+        <label class="check"><input type="checkbox" name="unwell"> <span data-i18n="feltUnwell">Felt unwell</span></label>
+        <label class="wide"><span data-i18n="note">Note</span><input type="text" name="note" maxlength="200"></label>
+        <button type="submit" class="primary" data-i18n="addEntry">Save entry</button>
+      </form>
+      <p id="diary-msg" class="hint" aria-live="polite"></p>
+      <div class="table-wrap"><table class="diary" id="diary-table"></table></div>
+      <div class="btn-row">
+        <button type="button" id="csv-btn" data-i18n="exportCsv">Download CSV</button>
+        <button type="button" id="clear-btn" class="ghost danger" data-i18n="clearDiary">Delete all entries</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="poster-h">
+      <h2 id="poster-h" data-i18n="posterTitle">Share a poster</h2>
+      <p class="hint" data-i18n="posterHint"></p>
+      <button type="button" id="poster-btn" class="primary" data-i18n="posterBtn">Download poster</button>
+      <canvas id="poster" class="poster-preview" width="1080" height="1350" aria-label="Poster preview"></canvas>
+    </section>
+
+    <section class="card how" aria-labelledby="how-h">
+      <details>
+        <summary><h2 id="how-h" data-i18n="howTitle">How it works / sources</h2></summary>
+        <p data-i18n="howIntro"></p>
+        <div lang="en" class="tech">
+          <h3>Method (technical, English)</h3>
+          <ol>
+            <li><b>Forecast.</b> Hourly <code>temperature_2m</code>, <code>relative_humidity_2m</code>, <code>wind_speed_10m</code>, <code>shortwave_radiation</code> and <code>wet_bulb_temperature_2m</code> from the free <a href="https://open-meteo.com/en/docs" rel="noopener">Open-Meteo forecast API</a> (no key; CC BY 4.0). The last forecast is saved on the phone for offline use.</li>
+            <li><b>WBGT in shade.</b> ISO 7243 indoor form <code>WBGT = 0.7·Tw + 0.3·Tg</code>, with globe temperature taken as air temperature and the forecast wet-bulb temperature in place of natural wet-bulb. If wet-bulb is missing it is computed with Stull (2011).</li>
+            <li><b>WBGT in sun.</b> ISO 7243 outdoor form <code>0.7·Tw + 0.2·Tg + 0.1·Ta</code>. Globe temperature is estimated with a simplified heat balance of a 150 mm black globe: absorbed sunlight (direct, diffuse and ground-reflected parts of <code>shortwave_radiation</code>) against convection (ISO 7726: <code>h = 6.3·v<sup>0.6</sup>/D<sup>0.4</sup></code>) and long-wave loss.</li>
+            <li><b>Work/rest.</b> The WBGT estimate is compared with the ACGIH TLV screening table (acclimatised workers) or the ACGIH Action Limit (new to heat), for light, moderate or heavy work. These criteria match the NIOSH (2016) REL/RAL approach. The app shows the largest work share per hour whose limit is not exceeded: 60/0, 45/15, 30/30, 15/45 minutes, or stop.</li>
+            <li><b>Best time</b> is the longest run of hours between 06:00 and 20:00 at the lowest level of that day. <b>Most dangerous hours</b> are those at 15 min work per hour or worse.</li>
+          </ol>
+          <h3>Limits</h3>
+          <ul>
+            <li>WBGT here is estimated from a forecast for an area, not measured where you stand. Sites with hot roofs, machines, closed spaces or heavy clothing can be much worse.</li>
+            <li>The table assumes healthy workers in light summer clothes, drinking water and with access to shade. Illness, some medicines, age and alcohol increase risk.</li>
+            <li>The sun model ignores sun angle and uses the 10 m forecast wind without correcting it to body height, so low morning/evening sun and still air near the ground may be under-estimated.</li>
+          </ul>
+          <h3>Sources</h3>
+          <ul class="refs">
+            <li>ISO 7243:2017, Ergonomics of the thermal environment: assessment of heat stress using the WBGT index.</li>
+            <li>ACGIH, TLV for Heat Stress and Strain (screening criteria table), as reproduced in the <a href="https://www.osha.gov/otm/section-3-health-hazards/chapter-4" rel="noopener">OSHA Technical Manual, Section III Chapter 4</a>.</li>
+            <li>NIOSH (2016), <a href="https://www.cdc.gov/niosh/docs/2016-106/" rel="noopener">Criteria for a Recommended Standard: Occupational Exposure to Heat and Hot Environments</a>, DHHS (NIOSH) Pub. 2016-106 (hydration: about 1 cup every 15–20 minutes).</li>
+            <li>Stull R. (2011), Wet-bulb temperature from relative humidity and air temperature, J. Appl. Meteor. Climatol. 50:2267–2269.</li>
+            <li>ISO 7726:1998, Instruments for measuring physical quantities (globe thermometer convection).</li>
+            <li>Symptoms and first aid: <a href="https://ndma.gov.in/sites/default/files/PDF/Guidelines/heatwaveguidelines.pdf" rel="noopener">NDMA guidelines for heat wave action plans</a>; <a href="https://ncdc.mohfw.gov.in/uploads/pdf/5.%20Public%20Health%20Advisory_Extreme%20HeatHeatwave.pdf" rel="noopener">MoHFW/NCDC public health advisory on extreme heat</a>. 108 is the emergency ambulance number in Maharashtra.</li>
+            <li>Weather: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>, CC BY 4.0.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p data-i18n="footerData"></p>
+    <p>© 2026 Shushant Kharate · MIT License · <a href="https://github.com/Shushant-Kharate/dhoopghadi" rel="noopener">Source on GitHub</a></p>
+    <p data-i18n="footerAi">Built with AI assistance (Claude).</p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
